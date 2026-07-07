@@ -47,7 +47,7 @@ namespace Portalum.Zvt.Helpers
                 x1 /= 10;
             }
 
-            return data.Reverse().ToArray();
+            return Enumerable.Reverse(data).ToArray();
         }
 
         /// <summary>
@@ -69,7 +69,7 @@ namespace Portalum.Zvt.Helpers
                 value /= 10;
             }
 
-            return data.Reverse().ToArray();
+            return Enumerable.Reverse(data).ToArray();
         }
 
         /// <summary>
