@@ -211,8 +211,14 @@ namespace Portalum.Zvt
             this._logger.LogDebug($"{nameof(SendAsync)} - {BitConverter.ToString(data)}");
             try
             {
-                await this._tcpClient.SendAsync(data, cancellationToken);
-                return true;
+                if (await this._tcpClient.SendAsync(data, cancellationToken))
+                {
+                    return true;
+                }
+
+                // Nager.TcpClient 2 answers a closed line or a failed write with false instead of an exception
+                this._logger.LogError($"{nameof(SendAsync)} - The line is closed or the write failed, nothing was sent");
+                return false;
             }
             catch (Exception exception)
             {
