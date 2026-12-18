@@ -18,7 +18,8 @@ namespace Portalum.Zvt.UnitTest
         /// <summary>
         /// A line that ConnectAsync reports as open stays open. Nager.TcpClient 1.1.1 polled the socket from its constructor on:
         /// a poll that read "not connected" while the connect was still running closed the line after ConnectAsync had returned true.
-        /// Many lines at once press the scheduler between that read and the close. The byte from the terminal side is the barrier,
+        /// Each line connects right after its construction, as the services do, so its first poll meets the running connect, and
+        /// many lines at once press the scheduler between that read and the close. The byte from the terminal side is the barrier,
         /// not a wait by time: a line receives it only after its receive loop has passed the round that saw the socket before the connect.
         /// </summary>
         [TestMethod]
@@ -30,22 +31,22 @@ namespace Portalum.Zvt.UnitTest
 
             for (var round = 0; round < Rounds; round++)
             {
-                var lines = new List<TcpNetworkDeviceCommunication>();
-                var received = new List<TaskCompletionSource<bool>>();
+                var lines = new TcpNetworkDeviceCommunication[LinesPerRound];
+                var received = new TaskCompletionSource<bool>[LinesPerRound];
                 var accepted = new List<TcpClient>();
 
                 try
                 {
-                    for (var index = 0; index < LinesPerRound; index++)
+                    var connected = await Task.WhenAll(Enumerable.Range(0, LinesPerRound).Select(index => Task.Run(async () =>
                     {
                         var line = new TcpNetworkDeviceCommunication(IPAddress.Loopback.ToString(), port);
                         var dataReceived = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
                         line.DataReceived += _ => dataReceived.TrySetResult(true);
-                        lines.Add(line);
-                        received.Add(dataReceived);
-                    }
+                        lines[index] = line;
+                        received[index] = dataReceived;
 
-                    var connected = await Task.WhenAll(lines.Select(line => line.ConnectAsync()));
+                        return await line.ConnectAsync();
+                    })));
                     Assert.IsTrue(connected.All(isConnected => isConnected), $"Round {round}: a connect failed");
 
                     for (var index = 0; index < LinesPerRound; index++)
@@ -74,7 +75,7 @@ namespace Portalum.Zvt.UnitTest
 
                     foreach (var line in lines)
                     {
-                        line.Dispose();
+                        line?.Dispose();
                     }
                 }
             }
